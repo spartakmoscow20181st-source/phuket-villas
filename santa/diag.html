@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><meta name=robots content=noindex><title>diag</title><pre id=o>run…
+</pre><script>
+const o=document.getElementById('o'),L=(...a)=>o.textContent+=a.join(' ')+'\n';
+const T=(n,f)=>Promise.race([f(),new Promise((_,r)=>setTimeout(()=>r('timeout'),12000))]).then(x=>L('OK ',n,x)).catch(e=>L('ERR',n,e.message||e));
+const J={'Content-Type':'application/json',Accept:'application/json'},body=JSON.stringify({t:'hello'}),b2=JSON.stringify({t:'second'});
+(async()=>{
+ await T('jsonblob',async()=>{let r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',headers:J,body});const h=[...r.headers].map(x=>x.join('=')).join('; ');let loc=r.headers.get('Location')||r.headers.get('x-jsonblob-id')||r.headers.get('x-jsonblob');let s=r.status+' '+h;if(loc){const id=loc.split('/').pop();let p=await fetch('https://jsonblob.com/api/jsonBlob/'+id,{method:'PUT',headers:J,body:b2});let g=await fetch('https://jsonblob.com/api/jsonBlob/'+id,{cache:'no-store'});s+=' | id '+id+' put '+p.status+' get '+g.status+' '+await g.text()}return s});
+ const id='sntdiag'+Math.random().toString(36).slice(2);
+ await T('textdb.dev',async()=>{let p=await fetch('https://textdb.dev/api/data/'+id,{method:'POST',body:b2});let g=await fetch('https://textdb.dev/api/data/'+id,{cache:'no-store'});return p.status+' '+g.status+' '+(await g.text()).slice(0,80)});
+ await T('kvdb',async()=>{let p=await fetch('https://kvdb.io',{method:'POST',body:new URLSearchParams({email:''})});return p.status+' '+(await p.text()).slice(0,80)});
+ await T('npoint',async()=>{let p=await fetch('https://api.npoint.io/documents',{method:'POST',headers:J,body:JSON.stringify({contents:body})});return p.status+' '+(await p.text()).slice(0,120)});
+ await T('ntfy',async()=>{let p=await fetch('https://ntfy.sh/'+id,{method:'POST',body:b2});let g=await fetch('https://ntfy.sh/'+id+'/json?poll=1');return p.status+' '+(await g.text()).slice(0,200)});
+ await T('wb card',async()=>{let g=await fetch('https://card.wb.ru/cards/v4/detail?appType=1&curr=rub&dest=-1257786&nm=211695539');return g.status+' '+(await g.text()).slice(0,300)});
+ for(const w of ['relay.damus.io','nos.lol','relay.primal.net','relay.nostr.band','nostr.mom','relay.snort.social','offchain.pub','nostr.oxtr.dev','relay.nostr.net'])
+  await T(w,()=>new Promise((y,n)=>{const t=Date.now(),s=new WebSocket('wss://'+w);s.onopen=()=>{y('open '+(Date.now()-t)+'ms');s.close()};s.onerror=()=>n('fail')}));
+ L('DONE');
+})();
+</script>
