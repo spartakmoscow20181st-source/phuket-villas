@@ -1,18 +1,22 @@
 <!doctype html><meta charset=utf-8><meta name=robots content=noindex><title>diag</title><pre id=o>run…
-</pre><script>
+</pre><script src="core.js?d2"></script><script>
 const o=document.getElementById('o'),L=(...a)=>o.textContent+=a.join(' ')+'\n';
-const T=(n,f)=>Promise.race([f(),new Promise((_,r)=>setTimeout(()=>r('timeout'),12000))]).then(x=>L('OK ',n,x)).catch(e=>L('ERR',n,e.message||e));
-const J={'Content-Type':'application/json',Accept:'application/json'},body=JSON.stringify({t:'hello'}),b2=JSON.stringify({t:'second'});
 (async()=>{
- await T('jsonblob',async()=>{let r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',headers:J,body});const h=[...r.headers].map(x=>x.join('=')).join('; ');let loc=r.headers.get('Location')||r.headers.get('x-jsonblob-id')||r.headers.get('x-jsonblob');let s=r.status+' '+h;if(loc){const id=loc.split('/').pop();let p=await fetch('https://jsonblob.com/api/jsonBlob/'+id,{method:'PUT',headers:J,body:b2});let g=await fetch('https://jsonblob.com/api/jsonBlob/'+id,{cache:'no-store'});s+=' | id '+id+' put '+p.status+' get '+g.status+' '+await g.text()}return s});
- const id='sntdiag'+Math.random().toString(36).slice(2);
- await T('textdb.dev',async()=>{let p=await fetch('https://textdb.dev/api/data/'+id,{method:'POST',body:b2});let g=await fetch('https://textdb.dev/api/data/'+id,{cache:'no-store'});return p.status+' '+g.status+' '+(await g.text()).slice(0,80)});
- await T('kvdb',async()=>{let p=await fetch('https://kvdb.io',{method:'POST',body:new URLSearchParams({email:''})});return p.status+' '+(await p.text()).slice(0,80)});
- await T('npoint',async()=>{let p=await fetch('https://api.npoint.io/documents',{method:'POST',headers:J,body:JSON.stringify({contents:body})});return p.status+' '+(await p.text()).slice(0,120)});
- await T('ntfy',async()=>{let p=await fetch('https://ntfy.sh/'+id,{method:'POST',body:b2});let g=await fetch('https://ntfy.sh/'+id+'/json?poll=1');return p.status+' '+(await g.text()).slice(0,200)});
- await T('wb card',async()=>{let g=await fetch('https://card.wb.ru/cards/v4/detail?appType=1&curr=rub&dest=-1257786&nm=211695539');return g.status+' '+(await g.text()).slice(0,300)});
- for(const w of ['relay.damus.io','nos.lol','relay.primal.net','relay.nostr.band','nostr.mom','relay.snort.social','offchain.pub','nostr.oxtr.dev','relay.nostr.net'])
-  await T(w,()=>new Promise((y,n)=>{const t=Date.now(),s=new WebSocket('wss://'+w);s.onopen=()=>{y('open '+(Date.now()-t)+'ms');s.close()};s.onerror=()=>n('fail')}));
+ const C=Core,sk=C.hex(C.rnd(32)),pk=C.pubOf(sk),gk=C.rnd(32),t0=Date.now();
+ const now=Math.floor(Date.now()/1000);
+ const ev1=await C.mkEvent(sk,pk,'diag',await C.seal(gk,{n:1}),now-5),ev2=await C.mkEvent(sk,pk,'diag',await C.seal(gk,{n:2,pad:'я'.repeat(6000)}),now);
+ L('sign ms',Date.now()-t0);
+ const one=u=>new Promise(res=>{let st='';const T=Date.now();let s;try{s=new WebSocket(u)}catch(e){return res(u+' bad')}
+  const end=x=>{res(u+' '+st+' '+x);try{s.close()}catch{}};setTimeout(()=>end('TIMEOUT'),15000);
+  s.onerror=()=>end('ERR');s.onopen=()=>{st+='open'+(Date.now()-T);s.send(JSON.stringify(['EVENT',ev1]))};let n=0,got=[];
+  s.onmessage=e=>{const a=JSON.parse(e.data);if(a[0]==='OK'){st+=' ok:'+a[2]+(a[3]?'('+a[3].slice(0,60)+')':'');if(++n===1)s.send(JSON.stringify(['EVENT',ev2]));else s.send(JSON.stringify(['REQ','q',{kinds:[30078],authors:[pk]}]))}
+   else if(a[0]==='EVENT')got.push(a[2].id===ev2.id?'NEW':'OLD');else if(a[0]==='EOSE')end('read:'+got.join());else if(a[0]==='AUTH'||a[0]==='CLOSED'||a[0]==='NOTICE')st+=' '+a[0]+':'+String(a[2]||a[1]).slice(0,50)}});
+ const R=['relay.damus.io','nos.lol','relay.primal.net','nostr.mom','relay.snort.social','offchain.pub','nostr.oxtr.dev','relay.nostr.net','nostr-pub.wellorder.net','relay.mostr.pub','nostr.bitcoiner.social','relay.nostr.band','nostr.data.haus','relay.fountain.fm','nostr.land','purplerelay.com','nostr.rocks','relay.ditto.pub','nostr.einundzwanzig.space','nostr.vulpem.com'];
+ for(const x of await Promise.all(R.map(h=>one('wss://'+h))))L(x);
+ const img=u=>new Promise(r=>{const i=new Image;i.onload=()=>r(i.width);i.onerror=()=>r(0);i.src=u;setTimeout(()=>r('to'),8000)});
+ for(const [nm,b] of [[211695539,'14'],[16056074,'02']]){const v=Math.floor(nm/1e5),p=Math.floor(nm/1e3);const base=`https://basket-${b}.wbbasket.ru/vol${v}/part${p}/${nm}`;
+  L('wb',nm,'img',await img(base+'/images/c246x328/1.webp'));
+  try{const r=await fetch(base+'/info/ru/card.json');L('wb card.json',r.status,(await r.text()).slice(0,160))}catch(e){L('wb card.json',e.message)}}
  L('DONE');
 })();
 </script>
